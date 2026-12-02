@@ -166,6 +166,29 @@ select,input[type=text]{background:var(--bg3);color:#fff;border:1px solid #444;b
 .tk b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att{font-size:11px;color:#777;padding:20px 16px;line-height:1.5}
 @media(min-width:800px){.card,.skel{width:150px}#hero .bd{aspect-ratio:21/9}#hero .ov{padding-left:40px;max-width:700px}.row h2{margin-left:40px}.scroller{padding:0 40px}.modal{align-items:center}.modal .box{border-radius:16px}}
+/* programme TV */
+.chip.tvc{border-color:#777}
+@media(max-width:400px){.chip{padding:5px 9px}.logo{font-size:19px}header{gap:8px}}
+.tvbar{position:sticky;top:calc(var(--st) + 50px);z-index:15;background:var(--bg);padding:2px 16px 10px}
+.tvbar .chips{overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}.tvbar .chips::-webkit-scrollbar{display:none}
+.tvbar .sbox{margin:8px 0 0}.tvbar .sbox input{padding:9px 0}
+.tvg{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;margin:18px 16px 6px}
+.tvr{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid #222}
+.tvr.lk{cursor:pointer}.tvr.lk:active{background:var(--bg2)}
+.tvr.top{background:linear-gradient(90deg,rgba(229,9,20,.14),transparent 70%)}
+.tvl{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--mut);text-align:center;line-height:1.15}
+.tvl img{width:46px;height:34px;object-fit:contain}
+.tvl i{display:flex;width:46px;height:34px;align-items:center;justify-content:center;background:var(--bg3);border-radius:6px;font-style:normal;font-weight:700;font-size:11px;color:#ddd}
+.tvp{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tvp b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvp .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvh{font-size:12px;color:#ddd}
+.tvpg{height:3px;background:#333;border-radius:2px;margin-top:4px}.tvpg i{display:block;height:100%;background:var(--red);border-radius:2px}
+.tvx{flex:0 0 auto;position:relative;width:40px;height:60px}
+.tvx img{width:40px;height:60px;object-fit:cover;border-radius:4px}
+.tvx span{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:var(--green);font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;white-space:nowrap}
+.tvx span.r{color:#f5c518}
+.tvmsg{padding:30px 16px;text-align:center;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -175,6 +198,7 @@ select,input[type=text]{background:var(--bg3);color:#fff;border:1px solid #444;b
     <button class="chip" data-t="all">Tout</button>
     <button class="chip" data-t="movie">Films</button>
     <button class="chip" data-t="tv">Séries</button>
+    <button class="chip tvc" id="tvChip">TV</button>
   </div>
 </header>
 
@@ -193,6 +217,19 @@ select,input[type=text]{background:var(--bg3);color:#fff;border:1px solid #444;b
   <section class="view" id="v-search">
     <div class="sbox">🔍<input id="q" type="search" placeholder="Film, série…" autocomplete="off"></div>
     <div class="grid" id="sres"></div>
+  </section>
+  <section class="view" id="v-tvg">
+    <div class="tvbar">
+      <div class="chips" id="tvTabs">
+        <button class="chip" data-tt="now">En ce moment</button>
+        <button class="chip" data-tt="soir">Ce soir</button>
+        <button class="chip" data-tt="late">2e partie</button>
+        <button class="chip" id="tvFS">🎬 Films &amp; séries</button>
+      </div>
+      <div class="sbox">🔍<input id="tvQ" type="search" placeholder="Chaîne…" autocomplete="off"></div>
+    </div>
+    <div id="tvTop"></div>
+    <div id="tvList"></div>
   </section>
   <section class="view" id="v-profile"><div class="pv" id="pv"></div></section>
 </main>
@@ -579,17 +616,110 @@ function exportProfile(){const data=JSON.stringify(S);const name=`mon-cine-profi
   try{const f=new File([data],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Profil Mon Ciné'}).catch(()=>{});return}}catch(e){}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
+/* ---------- Programme TV ---------- */
+// tv.json est généré 2×/jour par la tâche GitHub .github/workflows/tv.yml (source : xmltvfr.fr)
+const TVURL=['tv.json','https://raw.githubusercontent.com/tzsjgcmnjr-hash/mon-cin-/main/tv.json'];
+const TVG=['TNT','Canal+','Autres bouquets'];
+let TVD=null,tvTab=LS.get('mc_tvtab','soir'),tvFS=LS.get('mc_tvfs',false),tvQ='',tvRows=[],tvObs=null;
+const TVM=LS.get('mc_tvm',{});           // cache titre diffusé -> fiche TMDB (ou 0 si introuvable)
+const tvSaveM=()=>{const k=Object.keys(TVM);if(k.length>1500)k.slice(0,500).forEach(x=>delete TVM[x]);LS.set('mc_tvm',TVM)};
+const hm=t=>new Date(t*1e3).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const nrm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,'et').replace(/[^a-z0-9]+/g,' ').trim();
+const tvKind=p=>{const c=p[3]||'';return /s[ée]rie|feuilleton|sitcom/i.test(c)?'tv':/film/i.test(c)?'movie':null};
+
+async function loadTV(){
+  if(TVD&&Date.now()-TVD._at<15*60e3)return TVD;
+  for(const u of TVURL){try{const r=await fetch(u+'?v='+Math.floor(Date.now()/6e5));if(r.ok){const d=await r.json();d._at=Date.now();return TVD=d}}catch(e){}}
+  throw new Error('TV')}
+
+// Choix du programme d'une chaîne selon l'onglet
+function tvPick(ps,tab){const t=Date.now()/1e3;
+  if(tab==='now'){const i=ps.findIndex(p=>p[0]<=t&&t<p[1]);return i<0?null:{p:ps[i],nx:ps[i+1]}}
+  const d=new Date();if(d.getHours()<4)d.setDate(d.getDate()-1);
+  const at=(h,m)=>{const x=new Date(d);x.setHours(h,m,0,0);return x/1e3};
+  const a=at(20,40),b=at(21,35),ref=at(21,10);
+  let prime=ps.find(p=>p[0]>=a&&p[0]<=b&&p[1]-p[0]>=1200)||ps.find(p=>p[0]<=ref&&ref<p[1]);
+  if(!prime)return null;if(tab==='soir')return{p:prime};
+  const late=ps.find(p=>p[0]>=prime[1]-300&&p[0]<=prime[1]+3600&&p[1]-p[0]>=1200&&p!==prime);
+  return late?{p:late}:null}
+
+function tvLogo(c){const w=c[1].split(/\s+/).filter(Boolean);
+  const ini=esc(w.length===1&&w[0].length<=5?w[0]:w.map(x=>/^\d+$/.test(x)?x:x[0]).join('').slice(0,4));
+  return c[2]?`<img loading="lazy" src="${esc(c[2])}" alt="" onerror="this.outerHTML='<i>${ini}</i>'">`:`<i>${ini}</i>`}
+
+function tvRowHTML(r,i){const{c,p,nx}=r,now=Date.now()/1e3;
+  const pct=tvTab==='now'?Math.max(0,Math.min(100,(now-p[0])/(p[1]-p[0])*100)):0;
+  const info=[p[5],p[4],p[6]&&tvKind(p)==='movie'?p[6]:''].filter(Boolean).join(' · ');
+  return `<div class="tvr" data-tvi="${i}"><div class="tvl">${tvLogo(c)}<span>${esc(c[1])}</span></div>
+  <div class="tvp"><div class="tvh">${hm(p[0])} – ${hm(p[1])}${p[3]?' · '+esc(p[3]):''}</div><b>${esc(p[2])}</b>
+  ${info?`<div class="small">${esc(info)}</div>`:''}${tvTab==='now'?`<div class="tvpg"><i style="width:${pct}%"></i></div>${nx?`<div class="small">Ensuite ${hm(nx[0])} · ${esc(nx[2])}</div>`:''}`:''}</div>
+  <div class="tvx"></div></div>`}
+
+async function renderTV(){
+  $$('#tvTabs [data-tt]').forEach(b=>b.classList.toggle('on',b.dataset.tt===tvTab));$('#tvFS').classList.toggle('on',tvFS);
+  const L=$('#tvList');if(!TVD)L.innerHTML='<div class="tvmsg">Chargement du programme…</div>';
+  let d;try{d=await loadTV()}catch(e){L.innerHTML='<div class="tvmsg">Programme TV indisponible pour le moment.<br><span class="small">Il est mis à jour automatiquement chaque nuit.</span></div>';$('#tvTop').innerHTML='';return}
+  if(cur!=='tvg')return;buildProfile();
+  const q=nrm(tvQ);tvRows=[];
+  for(const c of d.c){if(q&&!nrm(c[1]).includes(q))continue;const s=tvPick(d.p[c[0]]||[],tvTab);if(!s)continue;
+    if(tvFS&&!tvKind(s.p))continue;tvRows.push({c,...s})}
+  let h='',g=-1;tvRows.forEach((r,i)=>{if(r.c[3]!==g){g=r.c[3];h+=`<div class="tvg">${TVG[g]||'Autres'}</div>`}h+=tvRowHTML(r,i)});
+  const old=Math.round((Date.now()/1e3-d.g)/3600);
+  L.innerHTML=(h||'<div class="tvmsg">Aucun programme trouvé.</div>')+`<div class="att">Programme : ${esc(d.src||'xmltvfr.fr')} · mis à jour il y a ${old<1?'moins d\'une heure':old+' h'}.</div>`;
+  if(tvObs)tvObs.disconnect();
+  tvObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){tvObs.unobserve(e.target);tvEnrich(+e.target.dataset.tvi)}}),{rootMargin:'300px'});
+  $$('#tvList .tvr').forEach(el=>{const r=tvRows[+el.dataset.tvi];if(tvKind(r.p)){el.classList.add('lk');tvObs.observe(el)}});
+  // ce soir : on cherche d'office les films/séries TNT + Canal+ pour proposer une sélection
+  $('#tvTop').innerHTML='';
+  if(tvTab!=='now'&&!q){const tok=++tvTok;await Promise.all(tvRows.map((r,i)=>r.c[3]<2&&tvKind(r.p)?tvEnrich(i):0));if(tok===tvTok&&cur==='tvg')tvTopRow()}}
+let tvTok=0;
+
+// Recherche TMDB du programme diffusé (avec cache local)
+const tvQueue=[];let tvBusy=0;
+function tmdbFind(type,title,yr){const key=type+'|'+nrm(title)+'|'+(type==='movie'?yr||'':'');
+  if(key in TVM)return Promise.resolve(TVM[key]);
+  return new Promise(res=>{tvQueue.push(async()=>{
+    let hit=0;const want=nrm(title);
+    const tryQ=async p=>{const dd=await api('/search/'+type,p);return(dd.results||[]).slice(0,6).find(o=>[o.title,o.name,o.original_title,o.original_name].some(x=>nrm(x)===want))};
+    try{let o=await tryQ(type==='movie'&&yr?{query:title,primary_release_year:yr}:{query:title});
+      if(!o&&type==='movie'&&yr)o=await tryQ({query:title});
+      if(o){const it=norm(o,type);hit={id:it.id,type,ti:it.ti,y:it.y,p:it.p,b:it.b,g:it.g,va:it.va,vc:it.vc,pop:it.pop,ov:it.ov}}}
+    catch(e){if(e.message==='KEY')keyError();return res(null)}
+    TVM[key]=hit;tvSaveM();res(hit)});tvRun()})}
+function tvRun(){while(tvBusy<4&&tvQueue.length){tvBusy++;tvQueue.shift()().finally(()=>{tvBusy--;tvRun()})}}
+
+function tvEnrich(i){const r=tvRows[i];if(!r||!tvKind(r.p))return Promise.resolve(null);return r._pr||(r._pr=tvEnrich2(r,i))}
+async function tvEnrich2(r,i){const rows=tvRows;const it=await tmdbFind(tvKind(r.p),r.p[2],r.p[6]);r.it=it||null;if(rows!==tvRows)return it;
+  const el=$(`#tvList .tvr[data-tvi="${i}"]`);if(!el||!it)return it;
+  const k=reg(Object.assign({},it));const m=showMatch()&&it.g?match(it):0,e=S.r[k];
+  const tag=e&&e.s!=='skip'?(VAL[e.s]>0?'♥':'✕'):S.list[k]?'Liste':m?m+'%':it.vc>20?'★'+it.va.toFixed(1):'';
+  el.querySelector('.tvx').innerHTML=`${it.p?`<img loading="lazy" src="${IMG}w92${it.p}" alt="">`:''}${tag?`<span${!m||e||S.list[k]?' class="r"':''}>${tag}</span>`:''}`;
+  el.dataset.k=k;if(m>=85&&!e)el.classList.add('top');return it}
+
+function tvTopRow(){const L=tvRows.filter(r=>r.it&&!rated(r.it)).map(r=>({r,s:score(r.it)})).sort((a,b)=>b.s-a.s).slice(0,12);
+  if(L.length<2)return;const box=$('#tvTop');box.innerHTML='';
+  slot(tvTab==='soir'?'À ne pas rater ce soir':'En 2e partie de soirée',box).set(L.map(({r})=>Object.assign({},r.it,{_nx:r.c[1]+' '+hm(r.p[0])})))}
+
+$('#tvTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');
+  if(b){tvTab=b.dataset.tt;LS.set('mc_tvtab',tvTab)}else if(e.target.closest('#tvFS')){tvFS=!tvFS;LS.set('mc_tvfs',tvFS)}else return;scrollTo(0,0);renderTV()});
+let tvQT;$('#tvQ').addEventListener('input',e=>{tvQ=e.target.value;clearTimeout(tvQT);tvQT=setTimeout(renderTV,200)});
+$('#tvList').addEventListener('click',async e=>{const el=e.target.closest('.tvr.lk');if(!el||el.dataset.k)return;   // data-k : ouverture gérée par le clic global
+  const r=tvRows[+el.dataset.tvi];const it=await tvEnrich(+el.dataset.tvi);
+  if(it)openDetail(ITEMS[reg(Object.assign({},it))]);else{show('search');$('#q').value=r.p[2];$('#q').dispatchEvent(new Event('input'))}});
+
 /* ---------- Navigation ---------- */
 let cur='home';
 function show(v){cur=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  $('#typeChips').style.visibility=(v==='home'||v==='discover')?'visible':'hidden';scrollTo(0,0);
+  $('#typeChips').style.visibility=(v==='home'||v==='discover'||v==='tvg')?'visible':'hidden';renderChips();scrollTo(0,0);
+  if(v==='tvg')renderTV();
   if(v==='home'&&homeDirty)renderHome();
   if(v==='discover'){if(!Q.length)fillQueue();else renderStack()}
   if(v==='profile')renderProfile();
   if(v==='search')setTimeout(()=>$('#q').focus(),50)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
-function renderChips(){$$('#typeChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.t===S.f.type))}
-$('#typeChips').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c||c.dataset.t===S.f.type)return;S.f.type=c.dataset.t;save();renderChips();resetQ();homeDirty=true;
+function renderChips(){$$('#typeChips [data-t]').forEach(c=>c.classList.toggle('on',cur!=='tvg'&&c.dataset.t===S.f.type));$('#tvChip').classList.toggle('on',cur==='tvg')}
+$('#tvChip').onclick=()=>show('tvg');
+$('#typeChips').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c)return;if(cur==='tvg'){if(c.dataset.t!==S.f.type){S.f.type=c.dataset.t;save();resetQ();homeDirty=true}show('home');return}if(c.dataset.t===S.f.type)return;S.f.type=c.dataset.t;save();renderChips();resetQ();homeDirty=true;
   if(cur==='home')renderHome();else{$('#stack').innerHTML='';fillQueue()}});
 document.addEventListener('click',e=>{
   const l=e.target.closest('[data-list]');if(l){toggleList(l.dataset.list);if(detOpen)renderDetBtns(l.dataset.list);else l.innerHTML=(S.list[l.dataset.list]?'✓':'＋')+' Ma liste';return}
