@@ -625,7 +625,7 @@ const TVM=LS.get('mc_tvm',{});           // cache titre diffusé -> fiche TMDB (
 const tvSaveM=()=>{const k=Object.keys(TVM);if(k.length>1500)k.slice(0,500).forEach(x=>delete TVM[x]);LS.set('mc_tvm',TVM)};
 const hm=t=>new Date(t*1e3).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const nrm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,'et').replace(/[^a-z0-9]+/g,' ').trim();
-const tvKind=p=>{const c=p[3]||'';return /s[ée]rie|feuilleton|sitcom/i.test(c)?'tv':/film/i.test(c)?'movie':null};
+const tvKind=p=>{const c=p[3]||'';return /animation|anim[ée]/i.test(c)?null:/s[ée]rie|feuilleton|sitcom/i.test(c)?'tv':/film/i.test(c)?'movie':null};
 
 async function loadTV(){
   if(TVD&&Date.now()-TVD._at<15*60e3)return TVD;

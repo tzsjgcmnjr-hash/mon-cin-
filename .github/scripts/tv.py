@@ -17,8 +17,8 @@ TNT = ["TF1.fr", "France2.fr", "France3.fr", "France4.fr", "France5.fr", "M6.fr"
        "LaChaineParlementaire.fr", "W9.fr", "TMC.fr", "NT1.fr", "Gulli.fr", "BFMTV.fr", "CNews.fr",
        "LCI.fr", "FranceInfo.fr", "CStar.fr", "T18.fr", "NOVO19.fr", "TF1SeriesFilms.fr",
        "LEquipe21.fr", "6ter.fr", "Numero23.fr", "RMCDecouverte.fr", "Cherie25.fr"]
-CANAL = re.compile(r"canal|cin[ée]\s?\+|cineplus|planete|polar\s?\+|comedie\s?\+|seasons|piwi|"
-                   r"teletoon|infosport|olympia|clique|ocs", re.I)
+CANAL = re.compile(r"canal\s?\+|canalplus|canal\s?j\b|cin[ée]\s?\+|cineplus|planete|polar\s?\+|"
+                   r"comedie\s?\+|^seasons|piwi|teletoon|infosport|\bocs\b", re.I)
 
 
 def ts(s):
@@ -54,7 +54,7 @@ def main():
                 a, b = ts(el.get("start")), ts(el.get("stop") or el.get("start"))
             except (TypeError, ValueError):
                 el.clear(); continue
-            if b > lo and a < hi:
+            if b > lo and a < hi and (el.findtext("category") or "").strip() != "Pas de diffusion":
                 p = [a, b, (el.findtext("title") or "").strip(), (el.findtext("category") or "").strip()]
                 sub = (el.findtext("sub-title") or "").strip()
                 ep = ""
@@ -74,7 +74,15 @@ def main():
         return 1 if CANAL.search(cid) or CANAL.search(chans[cid]["n"]) else 2
 
     ids = [c for c in chans if progs.get(c)]
-    ids.sort(key=lambda c: (groupe(c), TNT.index(c) if c in TNT else 0, chans[c]["n"].lower()))
+    def rang(c):  # dans Canal+ : Canal+ d'abord, les « Live » à la fin
+        n = chans[c]["n"].lower()
+        return 0 if c == "CanalPlus.fr" else 2 if "live" in n else 1
+
+    def nat(n):  # tri naturel (Live 2 avant Live 10)
+        return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n.lower())]
+
+    ids.sort(key=lambda c: (groupe(c), TNT.index(c) if c in TNT else 0,
+                            rang(c) if groupe(c) == 1 else 0, nat(chans[c]["n"])))
     out = {"g": now, "src": "xmltvfr.fr",
            "c": [[c, chans[c]["n"], chans[c]["i"], groupe(c)] for c in ids],
            "p": {c: sorted(progs[c]) for c in ids}}
