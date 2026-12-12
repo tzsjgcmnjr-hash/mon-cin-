@@ -189,6 +189,16 @@ select,input[type=text]{background:var(--bg3);color:#fff;border:1px solid #444;b
 .tvx span{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:var(--green);font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;white-space:nowrap}
 .tvx span.r{color:#f5c518}
 .tvmsg{padding:30px 16px;text-align:center;color:var(--mut)}
+/* genres */
+.ggrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:8px 16px 16px}
+.gt{height:76px;border-radius:10px;padding:10px 12px;text-align:left;font-weight:700;font-size:16px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,hsl(var(--h) 55% 38%),hsl(var(--h) 60% 18%))}
+.gt i{font-style:normal;font-size:22px;line-height:1}
+.ghd{display:flex;align-items:center;gap:6px;padding:2px 16px 0}
+.ghd button{font-size:32px;line-height:1;padding:0 10px 4px 0;color:#fff}
+.ghd h1{font-size:24px;margin:0}
+.gnote{padding:4px 16px 0;color:var(--mut);font-size:13px}
+.ytl+.ytl{margin-left:10px}
+@media(min-width:800px){.ggrid{grid-template-columns:repeat(4,1fr);padding:8px 40px 16px}.ghd,.gnote{padding-left:40px}}
 </style>
 </head>
 <body>
@@ -231,12 +241,14 @@ select,input[type=text]{background:var(--bg3);color:#fff;border:1px solid #444;b
     <div id="tvTop"></div>
     <div id="tvList"></div>
   </section>
+  <section class="view" id="v-genres"><div id="gv"></div></section>
   <section class="view" id="v-profile"><div class="pv" id="pv"></div></section>
 </main>
 
 <nav id="nav">
   <button data-v="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg>Accueil</button>
   <button data-v="discover"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm5 5.5c-1-1.6-4-1.2-4 1.2 0 2 4 4.8 4 4.8s4-2.8 4-4.8c0-2.4-3-2.8-4-1.2z"/></svg>Découvrir</button>
+  <button data-v="genres"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Genres</button>
   <button data-v="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Recherche</button>
   <button data-v="profile"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>Profil</button>
 </nav>
@@ -456,6 +468,10 @@ $('#acts').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(
   if(a==='seen')askSeen(v=>fly(v));else fly(a)});
 
 /* ---------- Fiche détail ---------- */
+function pickTrailer(vids){const tt=vids.filter(v=>v.type==='Trailer'||v.type==='Teaser');const c=tt.length?tt:vids;
+  const sc=v=>{const n=(v.name||'').toLowerCase();let s=v.type==='Trailer'?30:v.type==='Teaser'?20:0;if(v.official)s+=4;
+    if(v.iso_639_1==='fr'){s+=100;if(/vost/.test(n))s-=8;else if(/\bvf\b|version fran/.test(n))s+=6}else if(v.iso_639_1==='en')s+=10;return s};
+  return c.slice().sort((a,b)=>sc(b)-sc(a))[0]}
 let detOpen=false;
 async function openDetail(it,play){const k=reg(it);const sh=$('#dsh');
   sh.innerHTML=`<button class="x" onclick="closeDetail()">✕</button><div class="tr">${it.b?`<img src="${IMG}w780${it.b}" alt="">`:''}</div><div class="db"><h1>${esc(it.ti)}</h1><div class="small">Chargement…</div></div>`;
@@ -467,8 +483,9 @@ async function openDetail(it,play){const k=reg(it);const sh=$('#dsh');
   if(it.type==='tv')epSync(it.id,d);
   let ov=d.overview;if(!ov){try{ov=(await api(`/${it.type}/${it.id}`,{language:'en-US'})).overview;if(ov)ov+=' (résumé en anglais)'}catch(e){}}
   const vids=(d.videos?.results||[]).filter(v=>v.site==='YouTube');
-  const tr=vids.find(v=>v.type==='Trailer'&&v.iso_639_1==='fr')||vids.find(v=>v.type==='Trailer')||vids.find(v=>v.type==='Teaser')||vids[0];
-  const yt=tr?`https://www.youtube.com/watch?v=${tr.key}`:`https://www.youtube.com/results?search_query=${encodeURIComponent(full.ti+' '+(full.y||'')+' bande annonce')}`;
+  const tr=pickTrailer(vids);const vf=tr&&tr.iso_639_1==='fr';
+  const ytS=`https://www.youtube.com/results?search_query=${encodeURIComponent(full.ti+' '+(full.y||'')+' bande annonce VF')}`;
+  const yt=tr?`https://www.youtube.com/watch?v=${tr.key}`:ytS;
   const dur=it.type==='movie'?(d.runtime?`${Math.floor(d.runtime/60)}h${String(d.runtime%60).padStart(2,'0')}`:''):
     `${d.number_of_seasons||'?'} saison${d.number_of_seasons>1?'s':''}${d.episode_run_time?.[0]?` · ${d.episode_run_time[0]} min/ép.`:''}`;
   const dirs=it.type==='movie'?(d.credits?.crew||[]).filter(c=>c.job==='Director'):(d.created_by||[]);
@@ -481,7 +498,7 @@ async function openDetail(it,play){const k=reg(it);const sh=$('#dsh');
   <div class="db">
     <h1>${esc(full.ti)}</h1>
     <div class="meta">${showMatch()?`<span class="match">${match(full)}% pour toi</span>`:''}<span>${full.y}</span><span>${it.type==='tv'?'Série':'Film'}</span>${dur?`<span>${dur}</span>`:''}${d.vote_average?`<span>★ ${d.vote_average.toFixed(1)}</span>`:''}</div>
-    <a class="ytl" href="${yt}" target="_blank" rel="noopener">${tr?'↗ Ouvrir la bande-annonce sur YouTube':'Pas de bande-annonce ici : chercher sur YouTube ↗'}</a>
+    ${!tr?`<a class="ytl" href="${ytS}" target="_blank" rel="noopener">Pas de bande-annonce ici : chercher sur YouTube ↗</a>`:vf?`<a class="ytl" href="${yt}" target="_blank" rel="noopener">↗ Bande-annonce VF sur YouTube</a>`:`<a class="ytl" href="${yt}" target="_blank" rel="noopener">Pas de VF trouvée : VO sous-titrée</a><a class="ytl" href="${ytS}" target="_blank" rel="noopener">Chercher la VF ↗</a>`}
     <div class="btns" id="dbtn" style="margin-top:12px"></div>
     <div class="gch">${(d.genres||[]).map(g=>`<span>${esc(g.name)}</span>`).join('')}</div>
     <div class="syn">${esc(ov||'Pas de résumé disponible.')}</div>
@@ -494,7 +511,7 @@ async function openDetail(it,play){const k=reg(it);const sh=$('#dsh');
     ${fr?.link?`<div class="small" style="margin-top:6px"><a class="lnk" href="${fr.link}" target="_blank" rel="noopener">Voir toutes les offres ↗</a> · Données JustWatch</div>`:''}
   </div><div id="drec"></div>`;
   renderDetBtns(k);if(it.type==='tv')renderEps(it.id);
-  if(tr){const go=()=>{$('#trv').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${tr.key}?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`};
+  if(tr){const go=()=>{$('#trv').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${tr.key}?autoplay=1&playsinline=1&rel=0&modestbranding=1&hl=fr${vf?'':'&cc_lang_pref=fr&cc_load_policy=1'}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`};
     $('#playBtn').onclick=go;if(play)go()}
   const recs=(d.recommendations?.results||[]).map(o=>norm(o,it.type)).filter(Boolean);
   if(recs.length)slot('Titres similaires',$('#drec')).set(recs)}
@@ -707,20 +724,50 @@ $('#tvList').addEventListener('click',async e=>{const el=e.target.closest('.tvr.
   const r=tvRows[+el.dataset.tvi];const it=await tvEnrich(+el.dataset.tvi);
   if(it)openDetail(ITEMS[reg(Object.assign({},it))]);else{show('search');$('#q').value=r.p[2];$('#q').dispatchEvent(new Event('input'))}});
 
+
+/* ---------- Genres (navigation par genre) ---------- */
+const GLIST=[[35,'Comédie','😂',45],[18,'Drame','🎭',220],[28,'Action','💥',10],[12,'Aventure','🧭',140],[10752,'Guerre','🎖️',90],[27,'Horreur','👻',0],
+  [53,'Thriller','🔪',260],[80,'Policier','🕵️',200],[878,'Science-fiction','🚀',190],[14,'Fantastique','🐉',280],[16,'Animation','🎨',30],[10751,'Familial','🏡',120],
+  [10749,'Romance','❤️',330],[9648,'Mystère','🔎',240],[36,'Histoire','🏛️',35],[99,'Documentaire','🎥',170],[37,'Western','🤠',25],[10402,'Musique','🎵',300]];
+let gSel=null,gTok=0;
+const gTypes=g=>types().filter(t=>t==='movie'||tvGenre(g));
+const isoAgo=m=>{const d=new Date();d.setMonth(d.getMonth()-m);return d.toISOString().slice(0,10)};
+const DK={movie:'primary_release_date',tv:'first_air_date'};
+function gfetch(g,mk,pages){return Promise.all(gTypes(g).flatMap(t=>pages.map(pg=>getList(`/discover/${t}`,dparams(t,{with_genres:t==='tv'?tvGenre(g):g,page:pg,...mk(t)}),t)))).then(a=>dedup(a.flat()).filter(it=>!rated(it)))}
+function renderGenres(){const box=$('#gv');const tok=++gTok;const ok=()=>tok===gTok&&cur==='genres';
+  if(gSel&&!gTypes(gSel).length)gSel=null;
+  if(!gSel){const L=GLIST.filter(([g])=>gTypes(g).length);
+    box.innerHTML=`<div class="ggrid">${L.map(([g,n,e,h])=>`<button class="gt" data-g="${g}" style="--h:${h}"><i>${e}</i>${esc(n)}</button>`).join('')}</div>`+
+      (T()==='tv'?`<div class="gnote" style="padding-bottom:16px">Horreur, Thriller, Romance, Histoire et Musique n'existent pas comme genres de séries sur TMDB.</div>`:'');return}
+  const [g,n,e]=GLIST.find(x=>x[0]===gSel);
+  box.innerHTML=`<div class="ghd"><button id="gBack" aria-label="Retour">‹</button><h1>${e} ${esc(n)}</h1></div>`+
+    (T()==='all'&&!tvGenre(g)?`<div class="gnote">Films uniquement : ce genre n'existe pas pour les séries sur TMDB.</div>`:'')+`<div id="grows"></div>`;
+  const rows=$('#grows');const by=f=>a=>a.sort((x,y)=>f(y)-f(x));
+  const R=[];
+  if(P.count>=3)R.push(['Pour toi dans ce genre',()=>gfetch(g,()=>({}),[1,2,3]).then(by(score))]);
+  R.push(['Du moment',()=>gfetch(g,t=>t==='tv'?{'air_date.gte':isoAgo(6),'vote_count.gte':40}:{[DK.movie+'.gte']:isoAgo(18),'vote_count.gte':80},[1,2]).then(by(x=>x.pop))]);
+  R.push(['Les mieux notés',()=>gfetch(g,t=>({sort_by:'vote_average.desc','vote_count.gte':t==='tv'?400:1500}),[1,2]).then(by(x=>x.va))]);
+  R.push(['Les plus vus',()=>gfetch(g,()=>({sort_by:'vote_count.desc'}),[1]).then(by(x=>x.vc))]);
+  R.push(['Les classiques',()=>gfetch(g,t=>({sort_by:'vote_average.desc',[DK[t]+'.gte']:'1965-01-01',[DK[t]+'.lte']:isoAgo(240),'vote_count.gte':t==='tv'?200:1000}),[1,2]).then(by(x=>x.va))]);
+  R.forEach(([ti,f])=>{const sl=slot(ti,rows);f().then(a=>ok()&&sl.set(a)).catch(()=>sl.set([]))})}
+$('#gv').addEventListener('click',e=>{const t=e.target.closest('[data-g]');if(t){gSel=+t.dataset.g;scrollTo(0,0);renderGenres();return}
+  if(e.target.closest('#gBack')){gSel=null;scrollTo(0,0);renderGenres()}});
+
 /* ---------- Navigation ---------- */
 let cur='home';
 function show(v){cur=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  $('#typeChips').style.visibility=(v==='home'||v==='discover'||v==='tvg')?'visible':'hidden';renderChips();scrollTo(0,0);
+  $('#typeChips').style.visibility=(v==='home'||v==='discover'||v==='tvg'||v==='genres')?'visible':'hidden';renderChips();scrollTo(0,0);
   if(v==='tvg')renderTV();
+  if(v==='genres')renderGenres();
   if(v==='home'&&homeDirty)renderHome();
   if(v==='discover'){if(!Q.length)fillQueue();else renderStack()}
   if(v==='profile')renderProfile();
   if(v==='search')setTimeout(()=>$('#q').focus(),50)}
-$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.dataset.v==='genres'&&cur==='genres')gSel=null;show(b.dataset.v)});
 function renderChips(){$$('#typeChips [data-t]').forEach(c=>c.classList.toggle('on',cur!=='tvg'&&c.dataset.t===S.f.type));$('#tvChip').classList.toggle('on',cur==='tvg')}
 $('#tvChip').onclick=()=>show('tvg');
 $('#typeChips').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c)return;if(cur==='tvg'){if(c.dataset.t!==S.f.type){S.f.type=c.dataset.t;save();resetQ();homeDirty=true}show('home');return}if(c.dataset.t===S.f.type)return;S.f.type=c.dataset.t;save();renderChips();resetQ();homeDirty=true;
-  if(cur==='home')renderHome();else{$('#stack').innerHTML='';fillQueue()}});
+  if(cur==='home')renderHome();else if(cur==='genres')renderGenres();else{$('#stack').innerHTML='';fillQueue()}});
 document.addEventListener('click',e=>{
   const l=e.target.closest('[data-list]');if(l){toggleList(l.dataset.list);if(detOpen)renderDetBtns(l.dataset.list);else l.innerHTML=(S.list[l.dataset.list]?'✓':'＋')+' Ma liste';return}
   const c=e.target.closest('[data-k]');if(c&&ITEMS[c.dataset.k])openDetail(ITEMS[c.dataset.k],!!c.dataset.play)});
